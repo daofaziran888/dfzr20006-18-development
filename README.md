@@ -69,6 +69,25 @@ npm run dev
 | 闭坑审查 | `closure_audit` | 闭坑方案 | 闭坑范围、回填方案、复垦面积 |
 | 物资供应 | `supply_chain` | 物资申请 | 物资名称、规格型号、申请数量 |
 
+## 备件签收与设备复检
+
+物资供应在申请台账之外，支持仓管回传备件签收单、设备检测据此办理复检：
+
+- `POST /api/cross/supply-receipts/import` 导入签收单（`记录类型` 为 `原始` 或 `更正`），
+  必须匹配物资申请编号、规格型号与签收批次；更正按批次冲正旧记录，
+  有效实发以最新有效回执为准，不做累加。
+- `GET /api/cross/supply-receipts` 按申请编号/签收批次/回执编号查询，
+  原文件（已冲正）与补录记录都能查到；`GET /api/cross/supply-receipts/basis` 给出签收依据汇总。
+- `POST /api/cross/equip-reinspect` 设备检测提交复检并原子核销签收依据，
+  并发核销同一件备品只受理一笔；可用不足时登记为 `待补齐`，
+  补齐后经 `POST /api/cross/equip-reinspect/{id}/resume` 继续。
+- `GET /api/cross/equip-reinspect/{id}/basis` 已受理设备回查签收依据（含已冲正记录）。
+- `GET /api/cross/supply-pending-list` 物资待处理清单：发货缺口、待补齐复检与核销结果。
+
+签收单与复检记录存放在 store 的辅助表（`supply_receipts`、`reinspect_requests`），
+不计入 18 个业务模块。前端在共享工作台内按模块挂载面板：
+物资供应页 `SupplyReceiptsPanel.vue`、设备检测页 `EquipReinspectPanel.vue`。
+
 ## 约定
 
 - 全部模块共享`frontend/src/views/WorkbenchView.vue|tsx`和一套资源路由。

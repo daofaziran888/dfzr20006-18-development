@@ -86,6 +86,19 @@
       </form>
     </div>
 
+    <SupplyReceiptsPanel
+      v-if="meta.key === 'supply_chain'"
+      ref="receiptsPanel"
+      :rows="rows"
+      @changed="reload"
+    />
+    <EquipReinspectPanel
+      v-if="meta.key === 'equip_inspect'"
+      ref="reinspectPanel"
+      :rows="rows"
+      @changed="reload"
+    />
+
     <footer class="page-foot">
       <span>共 {{ total }} 条{{ meta.name }}记录</span>
       <span v-if="errorMessage" class="error-text">{{ errorMessage }}</span>
@@ -104,6 +117,8 @@ import {
   runAction as applyAction,
 } from '@/api/backend-service'
 import type { EntryRow } from '@/data/types'
+import EquipReinspectPanel from '@/views/EquipReinspectPanel.vue'
+import SupplyReceiptsPanel from '@/views/SupplyReceiptsPanel.vue'
 
 const props = defineProps<{ moduleKey: string }>()
 const meta = moduleMeta(props.moduleKey)
@@ -115,6 +130,8 @@ const filterFields = meta.fields.slice(0, 3)
 const showCreate = ref(false)
 const creating = ref(false)
 const createValues = ref<Record<string, string>>({})
+const receiptsPanel = ref<InstanceType<typeof SupplyReceiptsPanel> | null>(null)
+const reinspectPanel = ref<InstanceType<typeof EquipReinspectPanel> | null>(null)
 const stats = computed(() => [
   { label: meta.metrics[0], value: total.value },
   { label: meta.metrics[1], value: rows.value.filter((row) => row.status === meta.statuses[1]).length },
@@ -182,6 +199,10 @@ async function reload() {
     const payload = await listEntries(meta.key, filters.value)
     rows.value = payload.items
     total.value = payload.total
+    await Promise.all([
+      receiptsPanel.value?.reloadAll(),
+      reinspectPanel.value?.reloadAll(),
+    ])
   } catch (error) {
     errorMessage.value = error instanceof Error ? error.message : '业务列表读取失败'
   }

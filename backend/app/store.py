@@ -10,9 +10,16 @@ from app.seed import SEED_ROWS
 
 
 class Store:
+    # 辅助表：备件签收单、复检核销记录。它们不是业务模块，
+    # 不计入模块总数，也不出现在运营概览里。
+    AUX_TABLES = ("supply_receipts", "reinspect_requests")
+
     def __init__(self) -> None:
         self._tables: dict[str, list[dict[str, Any]]] = {
             name: [dict(row) for row in rows] for name, rows in SEED_ROWS.items()
+        }
+        self._aux_tables: dict[str, list[dict[str, Any]]] = {
+            name: [] for name in self.AUX_TABLES
         }
 
     def module_names(self) -> list[str]:
@@ -20,6 +27,14 @@ class Store:
 
     def rows(self, module: str) -> list[dict[str, Any]]:
         return self._tables.setdefault(module, [])
+
+    def aux_rows(self, name: str) -> list[dict[str, Any]]:
+        return self._aux_tables.setdefault(name, [])
+
+    def reset_aux(self) -> None:
+        """清空辅助表（测试隔离用）。"""
+        for name in self.AUX_TABLES:
+            self._aux_tables[name] = []
 
     def find(self, module: str, entry_id: int) -> dict[str, Any] | None:
         for row in self.rows(module):

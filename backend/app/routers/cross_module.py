@@ -4,7 +4,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Query
 
 from app import business_rules as br
-from app.schemas import ActionResult
+from app.schemas import ActionResult, EntryPayload
 from app.store import store
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块流程"])
@@ -115,6 +115,65 @@ def env_for_closure(mine_id: int) -> dict:
 def foreman_to_inspect(foreman_id: int) -> dict:
     """根据班前会出勤自动分配巡检任务。"""
     return br.foreman_to_inspect(foreman_id)
+
+
+# ---- Flow 11: 物资供应 → 备件签收 → 设备复检 ----
+
+@router.post("/supply-receipts/import")
+def supply_receipt_import(payload: EntryPayload) -> dict:
+    """仓管导入备件签收单（原始或更正），回传实发件数与签收批次。"""
+    return br.import_supply_receipt(payload.values)
+
+
+@router.get("/supply-receipts")
+def supply_receipt_list(
+    supply_code: str | None = Query(default=None, alias="申请编号"),
+    batch: str | None = Query(default=None, alias="签收批次"),
+    receipt_no: str | None = Query(default=None, alias="回执编号"),
+    status: str | None = Query(default=None, alias="状态"),
+) -> dict:
+    """按实际回执查询签收记录，原文件与补录记录都能查到。"""
+    items = br.list_supply_receipts(
+        supply_code=supply_code, batch=batch, receipt_no=receipt_no, status=status)
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/supply-receipts/basis")
+def supply_receipt_basis(supply_id: int | None = Query(default=None)) -> dict:
+    """复检备件签收依据：按申请与签收批次汇总有效实发、已核销与可用。"""
+    items = br.supply_receipt_basis(supply_id)
+    return {"items": items, "total": len(items)}
+
+
+@router.get("/supply-pending-list")
+def supply_pending_list() -> dict:
+    """物资待处理清单：发货缺口、待补齐复检与核销结果。"""
+    return br.supply_pending_list()
+
+
+@router.post("/equip-reinspect")
+def equip_reinspect(payload: EntryPayload) -> dict:
+    """设备检测提交复检，核销复检备件签收依据。"""
+    return br.submit_reinspection(payload.values)
+
+
+@router.get("/equip-reinspect")
+def equip_reinspect_list(equip_inspect_id: int | None = Query(default=None)) -> dict:
+    """复检记录列表，可按检测记录过滤。"""
+    items = br.list_reinspections(equip_inspect_id)
+    return {"items": items, "total": len(items)}
+
+
+@router.post("/equip-reinspect/{reinspect_id}/resume")
+def equip_reinspect_resume(reinspect_id: int) -> dict:
+    """物资补齐后继续未完成的复检。"""
+    return br.resume_reinspection(reinspect_id)
+
+
+@router.get("/equip-reinspect/{reinspect_id}/basis")
+def equip_reinspect_basis(reinspect_id: int) -> dict:
+    """已获受理的设备回查签收依据（含已冲正的原文件）。"""
+    return br.reinspection_basis(reinspect_id)
 
 
 # ---- Business rules ----
